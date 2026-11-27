@@ -6,39 +6,94 @@ struct StatusLabel: View {
     var health: SystemHealth
 
     var body: some View {
-        HStack(spacing: 2) {
-            Image(systemName: "shield.fill")
-            Text("RG")
-        }
-        .accessibilityLabel("ResourceGuard, \(health.label)")
+        Image(nsImage: StatusIcon.menuBarImage(for: health))
+            .accessibilityLabel("ResourceGuard, \(health.label)")
     }
 }
 
+@MainActor
 enum StatusIcon {
-    static func dockIcon() -> NSImage {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 256, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [.systemOrange]))
-        let image = NSImage(systemSymbolName: "shield.fill", accessibilityDescription: "ResourceGuard")?
-            .withSymbolConfiguration(configuration) ?? NSImage()
-        image.isTemplate = false
-        image.size = NSSize(width: 256, height: 256)
+    private static var cache: [SystemHealth: NSImage] = [:]
+
+    static func menuBarImage(for health: SystemHealth) -> NSImage {
+        if let cached = cache[health] { return cached }
+        let image = drawMenuBarImage(for: health)
+        cache[health] = image
         return image
     }
 
-    static func image(for health: SystemHealth) -> NSImage {
-        let color: NSColor = switch health {
-        case .healthy: .systemGreen
-        case .warning: .systemOrange
-        case .critical: .systemRed
+    private static func drawMenuBarImage(for health: SystemHealth) -> NSImage {
+        let side: CGFloat = 18
+        let pixels = 36
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixels,
+            pixelsHigh: pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: pixels * 4,
+            bitsPerPixel: 32
+        ) else {
+            return NSImage()
         }
-        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
-        let image = NSImage(
-            systemSymbolName: "shield.fill",
-            accessibilityDescription: "ResourceGuard"
-        )?.withSymbolConfiguration(configuration)
-        image?.isTemplate = false
-        return image ?? NSImage()
+        rep.size = NSSize(width: side, height: side)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        let bounds = NSRect(x: 1.1, y: 0.7, width: 15.8, height: 16.4)
+        let shield = NSBezierPath()
+        let midX = bounds.midX
+        shield.move(to: NSPoint(x: midX, y: bounds.maxY))
+        shield.line(to: NSPoint(x: bounds.maxX, y: bounds.maxY - bounds.height * 0.16))
+        shield.line(to: NSPoint(x: bounds.maxX, y: bounds.minY + bounds.height * 0.38))
+        shield.curve(
+            to: NSPoint(x: midX, y: bounds.minY),
+            controlPoint1: NSPoint(x: bounds.maxX, y: bounds.minY + bounds.height * 0.12),
+            controlPoint2: NSPoint(x: midX + bounds.width * 0.22, y: bounds.minY)
+        )
+        shield.curve(
+            to: NSPoint(x: bounds.minX, y: bounds.minY + bounds.height * 0.38),
+            controlPoint1: NSPoint(x: midX - bounds.width * 0.22, y: bounds.minY),
+            controlPoint2: NSPoint(x: bounds.minX, y: bounds.minY + bounds.height * 0.12)
+        )
+        shield.line(to: NSPoint(x: bounds.minX, y: bounds.maxY - bounds.height * 0.16))
+        shield.close()
+        shield.lineWidth = 1.35
+        shield.lineJoinStyle = .round
+
+        let color: NSColor = switch health {
+        case .healthy: .black
+        case .warning: Branding.amber
+        case .critical: Branding.critical
+        }
+        color.setFill()
+        shield.fill()
+
+        let wave = NSBezierPath()
+        let left = bounds.minX + bounds.width * 0.20
+        let right = bounds.maxX - bounds.width * 0.20
+        let span = right - left
+        let midY = bounds.midY - bounds.height * 0.04
+        wave.move(to: NSPoint(x: left, y: midY))
+        wave.line(to: NSPoint(x: left + span * 0.32, y: midY))
+        wave.line(to: NSPoint(x: left + span * 0.48, y: midY + bounds.height * 0.30))
+        wave.line(to: NSPoint(x: left + span * 0.64, y: midY))
+        wave.line(to: NSPoint(x: right, y: midY))
+        wave.lineWidth = 1.7
+        wave.lineCapStyle = .round
+        wave.lineJoinStyle = .round
+        NSGraphicsContext.current?.compositingOperation = .destinationOut
+        NSColor.black.setStroke()
+        wave.stroke()
+        NSGraphicsContext.restoreGraphicsState()
+
+        let image = NSImage(size: NSSize(width: side, height: side))
+        image.addRepresentation(rep)
+        image.isTemplate = health == .healthy
+        image.accessibilityDescription = "ResourceGuard"
+        return image
     }
 }
 
@@ -89,6 +144,8 @@ struct MenuBarView: View {
                     .foregroundStyle(healthColor)
             }
             Spacer()
+            Button("About") { Branding.showAbout() }
+                .buttonStyle(.borderless)
             Button("Refresh") { model.refreshNow() }
                 .buttonStyle(.borderless)
         }

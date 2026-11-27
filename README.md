@@ -1,5 +1,9 @@
 # ResourceGuard
 
+<p align="center">
+  <img src="docs/assets/resourceguard-icon.png" alt="ResourceGuard" width="128">
+</p>
+
 **Stay ahead of system slowdowns.**
 
 ResourceGuard is a small native macOS app that watches memory, disk, and CPU on your Mac and warns you before the machine becomes hard to use. It is a personal productivity tool: no account, no network requests, and no telemetry.
@@ -35,7 +39,7 @@ open dist/ResourceGuard.app
 
 `dist/` is a local build product and is not part of the git history. The script builds a release binary, wraps it in an app bundle, and ad-hoc signs it for use on your Mac.
 
-The packaged app opens a window and adds an **RG** shield to the menu bar. A crowded menu bar can hide that icon. The Dock icon still opens the window. Closing the window leaves ResourceGuard running.
+The packaged app opens a window and adds a shield to the menu bar. That shield stays monochrome while the Mac is healthy, turns amber for a warning, and red when usage is critical. A crowded menu bar can still hide it. The Dock icon opens the window. Closing the window leaves ResourceGuard running.
 
 Launch at login is more reliable after you move `ResourceGuard.app` into `/Applications`, then turn the setting on and approve it under **System Settings > General > Login Items**.
 

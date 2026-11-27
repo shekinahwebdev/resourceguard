@@ -12,6 +12,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/ResourceGuard" "$APP/Contents/MacOS/ResourceGuard"
 cp "Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "Resources/Credits.html" "$APP/Contents/Resources/Credits.html"
 chmod +x "$APP/Contents/MacOS/ResourceGuard"
 
 # Ad-hoc signature so macOS treats this as a stable local app.
