@@ -197,8 +197,11 @@ NSGraphicsContext.restoreGraphicsState()
 try pngData(bannerRep).write(to: assets.appendingPathComponent("resourceguard-banner.png"))
 
 let iconset = root.appendingPathComponent("Resources/AppIcon.iconset", isDirectory: true)
+let catalog = root.appendingPathComponent("Resources/Assets.xcassets/AppIcon.appiconset", isDirectory: true)
 try? FileManager.default.removeItem(at: iconset)
+try? FileManager.default.removeItem(at: catalog)
 try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
+try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: true)
 let sizes = [
     (16, "icon_16x16.png"),
     (32, "icon_16x16@2x.png"),
@@ -212,7 +215,9 @@ let sizes = [
     (1024, "icon_512x512@2x.png"),
 ]
 for (pixels, name) in sizes {
-    try pngData(scaled(rgba, pixels: pixels)).write(to: iconset.appendingPathComponent(name))
+    let data = pngData(scaled(rgba, pixels: pixels))
+    try data.write(to: iconset.appendingPathComponent(name))
+    try data.write(to: catalog.appendingPathComponent(name))
 }
 
 let iconutil = Process()
