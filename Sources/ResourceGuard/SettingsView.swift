@@ -22,6 +22,19 @@ struct SettingsView: View {
                         SystemLinks.openNotificationSettings()
                     }
                 }
+                Button("Send test notification") {
+                    Task { await model.sendTestNotification() }
+                }
+                .disabled(model.notificationAuthorization != .authorized)
+                if !model.isPackagedApplication {
+                    Text("Run ResourceGuard from the packaged .app so macOS can attach the correct icon to notifications.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                } else if !model.hasCompiledIconCatalog {
+                    Text("This app bundle is missing Assets.car. Run ./scripts/package-app.sh and reopen the app.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
                 LabeledContent("Cooldown") {
                     Stepper(
                         "\(Int(model.settings.cooldownMinutes)) min",

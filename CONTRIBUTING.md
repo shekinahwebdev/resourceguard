@@ -6,7 +6,7 @@ ResourceGuard should stay small, local, and predictable. Issues and pull request
 
 1. Clone the repository.
 2. Run `swift test`.
-3. Run `./scripts/package-app.sh` and open `dist/ResourceGuard.app` when you need to check the interface.
+3. Run `./scripts/package-app.sh` and open `build/ResourceGuard.app` when you need to check the interface.
 
 Use macOS 14 or later and Swift 6.
 
@@ -31,7 +31,7 @@ Quit and stop actions must stay behind an explicit confirmation. A change that c
 - Keep the change focused.
 - Add or update tests when you change alert or recovery behavior.
 - Run `swift test` before opening the pull request.
-- Do not commit `.build/`, `dist/`, `.swiftpm/`, or `xcuserdata/`.
+- Do not commit `.build/`, `build/`, `dist/`, `.swiftpm/`, or `xcuserdata/`.
 - Do not include secrets, personal paths, or machine-specific screenshots that show private file names.
 
 ## Reporting issues

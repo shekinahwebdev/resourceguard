@@ -1,12 +1,19 @@
 #!/bin/bash
-# Builds a local menu-bar app bundle. No network, no extra dependencies.
+# Builds a release ResourceGuard.app bundle for normal macOS launch.
+# Usage: ./scripts/package-app.sh [--open]
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+if [[ ! -f Resources/AppIcon.icns ]]; then
+  echo "Resources/AppIcon.icns is missing. Run: swift scripts/make-brand-assets.swift" >&2
+  exit 1
+fi
+
 swift build -c release --product ResourceGuard
 BIN_DIR="$(swift build -c release --show-bin-path)"
-APP="dist/ResourceGuard.app"
+mkdir -p build
+APP="build/ResourceGuard.app"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -33,13 +40,21 @@ if xcrun --find actool >/dev/null 2>&1; then
     --minimum-deployment-target 14.0 \
     --app-icon AppIcon \
     --output-partial-info-plist "$CATALOG_BUILD/partial.plist" >/dev/null
-  if [[ -f "$APP/Contents/Resources/Assets.car" ]]; then
-    /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
-    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP/Contents/Info.plist"
+  if [[ ! -f "$APP/Contents/Resources/Assets.car" ]]; then
+    echo "error: actool did not produce Assets.car; notification banners need this catalog." >&2
+    exit 1
   fi
+  /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP/Contents/Info.plist"
+else
+  echo "warning: actool not available; install Xcode so Notification Center can use the app icon." >&2
 fi
 
 # Ad-hoc signature so macOS treats this as a stable local app.
-codesign --force --sign - --identifier "local.resourceguard.monitor" "$APP"
+codesign --force --deep --sign - --identifier "local.resourceguard.monitor" "$APP"
 
-echo "Packaged $(pwd)/$APP"
+echo "Built $(pwd)/$APP"
+echo "Open with: open \"$APP\""
+if [[ "${1:-}" == "--open" ]]; then
+  open "$APP"
+fi

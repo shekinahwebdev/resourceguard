@@ -20,6 +20,28 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         return await center.notificationSettings().authorizationStatus
     }
 
+    /// Delivers a harmless banner so you can verify Notification Center uses the app icon.
+    func sendTestBanner() async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .authorized else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = "ResourceGuard test"
+        content.body = "This is a safe test notification. Monitoring thresholds and cooldowns were not changed."
+        content.threadIdentifier = "resourceguard"
+        let request = UNNotificationRequest(
+            identifier: "resourceguard.icon-test-\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        do {
+            try await center.add(request)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func deliver(_ alerts: [ResourceAlert]) async -> Bool {
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus

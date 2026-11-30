@@ -74,6 +74,26 @@ final class AppModel {
         }
     }
 
+    func sendTestNotification() async {
+        notificationAuthorization = await notifier.requestAuthorizationIfNeeded()
+        guard notificationAuthorization == .authorized else {
+            statusMessage = "Allow notifications first, then try the test banner again."
+            return
+        }
+        let sent = await notifier.sendTestBanner()
+        statusMessage = sent
+            ? "Test notification sent."
+            : "Could not send the test notification."
+    }
+
+    var isPackagedApplication: Bool {
+        Bundle.main.bundleURL.pathExtension == "app"
+    }
+
+    var hasCompiledIconCatalog: Bool {
+        Bundle.main.url(forResource: "Assets", withExtension: "car") != nil
+    }
+
     func snooze(for interval: TimeInterval) {
         settings.snoozedUntil = Date().addingTimeInterval(interval)
         normalizeAndSave()

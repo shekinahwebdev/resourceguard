@@ -1,6 +1,6 @@
 # Architecture
 
-ResourceGuard is a SwiftPM executable with a small core library. The app bundle is assembled by `scripts/package-app.sh`. There is no database and no network client.
+ResourceGuard is a SwiftPM executable with a small core library. The release app bundle is assembled by `scripts/package-app.sh` as `build/ResourceGuard.app`. Packaging copies `Resources/Info.plist`, `AppIcon.icns`, a compiled `Assets.car` for Notification Center, and ad-hoc signs the bundle. There is no database and no network client.
 
 ## Layout
 

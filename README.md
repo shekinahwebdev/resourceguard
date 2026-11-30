@@ -34,12 +34,18 @@ git clone https://github.com/shekinahwebdev/resourceguard.git
 cd resourceguard
 swift test
 ./scripts/package-app.sh
-open dist/ResourceGuard.app
+open build/ResourceGuard.app
 ```
 
-`dist/` is a local build product and is not part of the git history. The script builds a release binary, wraps it in an app bundle, and ad-hoc signs it for use on your Mac.
+`./scripts/package-app.sh` builds a release binary at `build/ResourceGuard.app`, compiles the icon catalog Notification Center needs, and ad-hoc signs the bundle for use on your Mac. Add `--open` to build and launch in one step.
+
+`build/` and `.build/` are generated locally and are not part of the repository.
+
+Use the `.app` bundle for Finder launch, notifications, login items, and normal relaunch. `swift run` is only a quick development check. System features such as notification icons are unreliable outside an app bundle.
 
 The packaged app opens a window and adds a shield to the menu bar. That shield stays monochrome while the Mac is healthy, turns amber for a warning, and red when usage is critical. A crowded menu bar can still hide it. The Dock icon opens the window. Closing the window leaves ResourceGuard running.
+
+To verify notifications without stressing the Mac, open **Settings** and choose **Send test notification**.
 
 Launch at login is more reliable after you move `ResourceGuard.app` into `/Applications`, then turn the setting on and approve it under **System Settings > General > Login Items**.
 
