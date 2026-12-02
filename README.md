@@ -6,26 +6,49 @@
 
 **Stay ahead of system slowdowns.**
 
-ResourceGuard is a small native macOS app that watches memory, disk, and CPU on your Mac and warns you before the machine becomes hard to use. It is a personal productivity tool: no account, no network requests, and no telemetry.
+ResourceGuard is a small native macOS app that watches memory, disk, and CPU on your Mac and warns you before the machine becomes hard to use. **v0.2.0** adds **Storage Intelligence** — bounded storage scans, developer cache discovery, and a copy-only command assistant — without accounts, network requests, or telemetry.
 
-![ResourceGuard showing memory pressure, swap, disk, CPU, and the apps using the most memory](docs/images/resourceguard.png)
+![ResourceGuard menu bar showing memory pressure, swap, disk, CPU, and top apps](docs/images/resourceguard.png)
 
-## Features
+### Storage Intelligence (v0.2.0)
+
+![Storage Intelligence overview with measured locations and Quick / Deep Scan controls](docs/images/storage-intelligence-overview.png)
+
+Screenshots use category labels and sizes only — no home directory paths or usernames. Free space will differ on your Mac.
+
+## System monitoring (0.1+)
 
 - Memory use, macOS memory pressure, swap, free disk space, and CPU
 - Top apps by estimated memory, with CPU since the last check
-- Native notifications after sustained pressure, with a cooldown so warnings do not repeat
-- Snooze, configurable thresholds, and a configurable check interval
-- Advice when resources are tight: save your work, quit unused apps, stop unused development servers, close browser tabs yourself, and review large files
-- A normal Quit or Stop only after you confirm
+- Native notifications after sustained pressure, with cooldown and snooze
+- Configurable thresholds and check interval
+- Recovery advice: save work, quit unused apps, stop dev servers, review storage
+- Confirmed **Quit** or **Stop** only — never force-quit, never close browser tabs
 - Optional launch at login
+- **Send test notification** in Settings (uses the packaged app icon when `Assets.car` is present)
 
-ResourceGuard does not promise that a Mac will never freeze. It tries to warn you early enough to save your work and close what you no longer need.
+## Storage Intelligence (0.2.0)
+
+Open from the menu bar: **Storage…** (footer) or **Storage Intelligence…** (in advice when tips are shown). Low-disk notifications can include **Open Storage Intelligence**.
+
+| Section | What it does |
+| --- | --- |
+| **Overview** | Last scan summary, monitored locations, custom roots |
+| **Storage Explorer** | Pick any folder; largest children; breadcrumbs; partial measurements labeled |
+| **Developer Storage** | Measured known developer tool locations |
+| **Recommendations** | Inspection and vetted maintenance commands to copy — never auto-run |
+| **Command Assistant** | Searchable command library by category |
+| **Storage History** | Last 20 scan summaries; growth between comparable complete scans |
+
+- **Quick Scan** — default, always partial (bounded visit budgets)
+- **Deep Scan** — optional; marked partial if any path hits limits
+- **No scan on startup**; monitoring loop stays separate from storage work
+- Scanned categories are **not** a full-disk breakdown
 
 ## Requirements
 
-- macOS 14 or later
-- Xcode with Swift 6, or the Swift toolchain that comes with it
+- macOS **14** or later
+- Xcode with **Swift 6** (or matching toolchain) to build from source
 
 ## Install
 
@@ -37,53 +60,69 @@ swift test
 open build/ResourceGuard.app
 ```
 
-`./scripts/package-app.sh` builds a release binary at `build/ResourceGuard.app`, compiles the icon catalog Notification Center needs, and ad-hoc signs the bundle for use on your Mac. Add `--open` to build and launch in one step.
+`./scripts/package-app.sh` builds `build/ResourceGuard.app`, compiles `Assets.car` for Notification Center, and **ad-hoc signs** the bundle for local use. This is **not** Apple notarization; Gatekeeper may still prompt on first open depending on your Mac’s settings.
 
-`build/` and `.build/` are generated locally and are not part of the repository.
+Use the `.app` for Finder, notifications, login items, and Storage Intelligence. `swift run` is for development only.
 
-Use the `.app` bundle for Finder launch, notifications, login items, and normal relaunch. `swift run` is only a quick development check. System features such as notification icons are unreliable outside an app bundle.
-
-The packaged app opens a window and adds a shield to the menu bar. That shield stays monochrome while the Mac is healthy, turns amber for a warning, and red when usage is critical. A crowded menu bar can still hide it. The Dock icon opens the window. Closing the window leaves ResourceGuard running.
-
-To verify notifications without stressing the Mac, open **Settings** and choose **Send test notification**.
-
-Launch at login is more reliable after you move `ResourceGuard.app` into `/Applications`, then turn the setting on and approve it under **System Settings > General > Login Items**.
+Move `ResourceGuard.app` to **Applications** for reliable **Launch at login** approval under **System Settings → General → Login Items**.
 
 ## Default warnings
 
-| Condition | What happens |
+| Condition | Behavior |
 | --- | --- |
-| Less than 10 GB free | Warning on the next check |
-| Less than 5 GB free | Critical warning on the next check |
-| CPU above 80% | Warning after 3 checks in a row (about 60 seconds at the default interval) |
-| Memory pressure Warning | Warning after 3 checks in a row |
-| Memory pressure Urgent or Critical | Warning on the next check |
-| Swap above 2 GB | The status changes and the advice mentions swap. There is no separate swap notification |
+| Less than 10 GB free | Disk warning on the next check |
+| Less than 5 GB free | Critical disk warning |
+| CPU above 80% | Warning after 3 sustained checks (~60 s at default interval) |
+| Memory pressure Warning | Warning after sustained checks |
+| Memory pressure Urgent / Critical | Warning on the next check |
+| Swap above 2 GB | Icon and advice only (no separate notification) |
 
-Checks run every 20 seconds. The same notification will not repeat for 30 minutes. All of these values can be changed in Settings.
+Default interval: 20 seconds. Cooldown: 30 minutes. All adjustable in Settings.
 
-## Safety
+## Safety and privacy
 
-ResourceGuard reads local system stats. It does not need Accessibility, Full Disk Access, or Automation permission.
+- **Local only**: monitoring settings (`local.resourceguard.settings`), storage preferences (`local.resourceguard.storage`), and scan history (`~/Library/Application Support/ResourceGuard/storage-history.json`) stay on your Mac.
+- **No** automatic file deletion, **no** command execution, **no** admin privileges.
+- **No** network APIs in the app target (repository links in About are not background traffic).
+- Copied shell commands use POSIX single-quote escaping; paths with command substitution are rejected.
+- MongoDB **database** directories are not recommended for cleanup; Cursor guidance targets logs/cache subfolders only.
 
-- **Quit** sends the same request as an app's own Quit menu, and only after you confirm. The app can still ask you to save.
-- **Stop** on a development server sends a normal terminate request after you confirm.
-- Browser tabs are a recommendation. ResourceGuard does not close them.
-- Large-file search lists files of 200 MB or more in Downloads, Desktop, and Documents. Showing one in Finder does not delete it.
-- Finder, the Dock, and ResourceGuard itself are never offered as quit targets.
+See [docs/permissions.md](docs/permissions.md).
 
-Details are in [docs/permissions.md](docs/permissions.md).
+## Performance (verified on Apple Silicon, macOS 15+, Dec 2026)
+
+Measurements from `./scripts/measure-performance.sh` on a developer Mac (your numbers will vary with disk and project size):
+
+| Metric | Typical range |
+| --- | --- |
+| Release binary | ~1.5 MB (Mach-O in `.app`) |
+| Idle RSS (short sample after launch) | Tens of MB — GUI + Swift runtime |
+| Monitoring sample CPU | Low single-digit % during periodic checks |
+| Quick Scan | Seconds to low tens of seconds (bounded visits) |
+| Deep Scan | Longer; cancellable; partial if budgets exceeded |
+
+ResourceGuard does **not** guarantee a fixed Quick Scan time on huge trees. Compare runs using the same scan mode and completeness in Storage History.
+
+## Known limitations
+
+- **Ad-hoc signed** builds for local use from source (`./scripts/package-app.sh`). This is not Apple notarization; Gatekeeper may prompt on first open.
+- **Storage cleanup is manual.** ResourceGuard does not delete files or run cleanup commands. Any disk space you free is from your own actions, not automatic recovery by the app.
+- Storage sounds use system default notification sound when enabled (not custom sound files).
+- Hard links are deduplicated within a single directory walk; cross-volume edge cases remain possible.
+- Quick Scan is always **partial** by design.
+- Growth notifications require two comparable **complete** deep scans and a large measured delta.
 
 ## Development
 
 ```bash
-swift test
+swift test          # 28 automated tests
 swift build -c release
+./scripts/measure-performance.sh
 ```
 
-The alert rules and recovery advice are covered by unit tests. One test samples the Mac you are on and checks that the numbers are plausible.
+Architecture: [docs/architecture.md](docs/architecture.md) · Roadmap: [docs/roadmap.md](docs/roadmap.md) · Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
 
-See [docs/architecture.md](docs/architecture.md), [docs/roadmap.md](docs/roadmap.md), and [CONTRIBUTING.md](CONTRIBUTING.md).
+Release audits: [docs/v0.2-release-audit.md](docs/v0.2-release-audit.md)
 
 ## License
 

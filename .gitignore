@@ -4,6 +4,11 @@ build/
 dist/
 resourceguard-video/
 .DS_Store
+# Ad-hoc local screenshots (use docs/images/ for committed assets)
+/image-*.png
+*.jpg
+!docs/**/*.png
+!docs/**/*.jpg
 *.xcuserstate
 xcuserdata/
 DerivedData/

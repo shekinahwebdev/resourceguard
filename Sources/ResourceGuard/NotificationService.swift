@@ -3,8 +3,25 @@ import UserNotifications
 import ResourceGuardCore
 
 final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let storageCategoryID = "resourceguard.storage"
+    static let openStorageActionID = "resourceguard.open-storage"
+
+    var onOpenStorageIntelligence: (@Sendable () -> Void)?
+
     func install() {
         UNUserNotificationCenter.current().delegate = self
+        let open = UNNotificationAction(
+            identifier: Self.openStorageActionID,
+            title: "Open Storage Intelligence",
+            options: [.foreground]
+        )
+        let category = UNNotificationCategory(
+            identifier: Self.storageCategoryID,
+            actions: [open],
+            intentIdentifiers: [],
+            options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([category])
     }
 
     func currentAuthorization() async -> UNAuthorizationStatus {
@@ -49,8 +66,9 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         for alert in alerts {
             let content = UNMutableNotificationContent()
             content.title = alert.title
-            content.body = alert.body
+            content.body = alert.body + " Open Storage Intelligence from the banner action to investigate."
             content.threadIdentifier = "resourceguard"
+            content.categoryIdentifier = Self.storageCategoryID
             if alert.severity == .critical {
                 content.sound = .default
             }
@@ -70,5 +88,47 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate, @un
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .sound])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if response.actionIdentifier == Self.openStorageActionID {
+            onOpenStorageIntelligence?()
+        }
+        completionHandler()
+    }
+
+    func sendStorageScanComplete(mode: ScanMode, completeness: ScanCompleteness, sound: Bool) async {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Storage scan finished"
+        let modeLabel = mode == .quick ? "Quick" : "Deep"
+        content.body = "\(modeLabel) scan ended (\(completeness.rawValue)). Open Storage Intelligence for details."
+        content.threadIdentifier = "resourceguard"
+        content.categoryIdentifier = Self.storageCategoryID
+        if sound { content.sound = .default }
+        let request = UNNotificationRequest(identifier: "resourceguard.scan-\(UUID().uuidString)", content: content, trigger: nil)
+        try? await center.add(request)
+    }
+
+    func sendStorageGrowthNotice(path: String, deltaBytes: Int64, sound: Bool) async {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .authorized else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Storage growth observed"
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .decimal
+        let delta = formatter.string(fromByteCount: deltaBytes)
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        content.body = "\(name) measured \(delta) larger than the previous comparable scan. This does not prove what changed system-wide free space."
+        content.threadIdentifier = "resourceguard"
+        content.categoryIdentifier = Self.storageCategoryID
+        if sound { content.sound = .default }
+        let request = UNNotificationRequest(identifier: "resourceguard.growth-\(UUID().uuidString)", content: content, trigger: nil)
+        try? await center.add(request)
     }
 }

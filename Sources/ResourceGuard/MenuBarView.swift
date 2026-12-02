@@ -129,6 +129,12 @@ struct MenuBarView: View {
         } message: {
             Text(quitMessage)
         }
+        .onChange(of: model.pendingOpenStorageIntelligence) { _, pending in
+            if pending {
+                model.pendingOpenStorageIntelligence = false
+                openLargeFiles()
+            }
+        }
     }
 
     private var header: some View {
@@ -229,13 +235,13 @@ struct MenuBarView: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if model.recommendations.contains(where: { $0.id == "disk" }) {
-                HStack {
+            HStack {
+                Button("Storage Intelligence…") { openLargeFiles() }
+                if model.recommendations.contains(where: { $0.id == "disk" }) {
                     Button("Storage Settings…") { SystemLinks.openStorageSettings() }
-                    Button("Find Large Files…") { openLargeFiles() }
                 }
-                .buttonStyle(.borderless)
             }
+            .buttonStyle(.borderless)
         }
     }
 
@@ -272,6 +278,8 @@ struct MenuBarView: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 Spacer()
+                Button("Storage…") { openLargeFiles() }
+                    .buttonStyle(.borderless)
                 Button("Settings…") { openSettings() }
                     .buttonStyle(.borderless)
                 Button("Quit") { NSApp.terminate(nil) }

@@ -14,7 +14,7 @@ enum Branding {
         if let short, short.isEmpty == false {
             return short
         }
-        return "0.1.0"
+        return "0.2.0"
     }
 
     static func showAbout() {

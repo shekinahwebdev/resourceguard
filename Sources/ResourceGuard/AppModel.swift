@@ -21,9 +21,22 @@ final class AppModel {
     var largeFiles: [LargeFile] = []
     var largeFileScanStoppedEarly = false
 
+    var storagePreferences: StoragePreferences = StoragePreferencesStore.load()
+    var isStorageScanning = false
+    var storageScanPhase = ""
+    var storageScanProgressFraction: Double = 0
+    var latestStorageScan: StorageScanResult?
+    var storageHistory: [StorageHistoryEntry] = StorageHistoryStore.load()
+    var storageGrowthRows: [StorageGrowthRow]?
+    var explorerListing: DirectoryListing = DirectoryListing(path: "", measuredBytes: 0, children: [], partial: false, inaccessible: true)
+    var isExplorerLoading = false
+    var pendingOpenStorageIntelligence = false
+
     private var engine: AlertEngine
     private let sampler = SystemSampler()
     private let notifier = NotificationService()
+    private let storageScanner = StorageScanner()
+    private var storageScanTask: Task<Void, Never>?
     private var loopTask: Task<Void, Never>?
     private var sampling = false
 
@@ -33,6 +46,15 @@ final class AppModel {
         engine = AlertEngine(thresholds: loaded.thresholds)
         loginItemState = LaunchAtLogin.current()
         notifier.install()
+        notifier.onOpenStorageIntelligence = { [weak self] in
+            Task { @MainActor in
+                self?.pendingOpenStorageIntelligence = true
+            }
+        }
+        storageHistory = StorageHistoryStore.load()
+        if let pair = StorageGrowthComparator.comparablePair(from: storageHistory) {
+            storageGrowthRows = StorageGrowthComparator.growthRows(previous: pair.0, current: pair.1)
+        }
         loopTask = Task { await self.runLoop() }
     }
 
@@ -140,18 +162,117 @@ final class AppModel {
     }
 
     func scanLargeFiles() {
+        scanLargeFiles(in: nil)
+    }
+
+    func scanLargeFiles(in roots: [String]?) {
         guard !isScanningLargeFiles else { return }
         isScanningLargeFiles = true
         largeFiles = []
         largeFileScanStoppedEarly = false
+        let mode: ScanMode = .quick
+        let paths = roots ?? []
         Task {
-            let scan = await Task.detached(priority: .utility) {
-                LargeFileScanner.scan()
-            }.value
-            largeFiles = scan.files
-            largeFileScanStoppedEarly = scan.stoppedEarly
+            let scan = await storageScanner.largeFiles(in: paths, mode: mode)
+            largeFiles = scan.files.map { LargeFile(path: $0.path, bytes: $0.bytes) }
+            largeFileScanStoppedEarly = scan.partial
             isScanningLargeFiles = false
         }
+    }
+
+    func runStorageScan(mode: ScanMode) {
+        guard !isStorageScanning else { return }
+        isStorageScanning = true
+        storageScanPhase = "Starting…"
+        storageScanProgressFraction = 0
+        let diskFree = snapshot?.disk.availableBytes ?? 0
+        let custom = storagePreferences.customLocations.map(\.path)
+        storageScanTask?.cancel()
+        storageScanTask = Task {
+            let result = await storageScanner.scan(
+                customRoots: custom,
+                mode: mode,
+                diskFreeBytes: diskFree
+            ) { progress in
+                Task { @MainActor in
+                    self.storageScanPhase = progress.phase
+                    let total = max(1, progress.totalSteps)
+                    self.storageScanProgressFraction = Double(progress.completedSteps) / Double(total)
+                }
+            }
+            guard !Task.isCancelled else {
+                isStorageScanning = false
+                return
+            }
+            latestStorageScan = result
+            if result.completeness != .cancelled {
+                StorageHistoryStore.append(from: result)
+                storageHistory = StorageHistoryStore.load()
+                if let pair = StorageGrowthComparator.comparablePair(from: storageHistory) {
+                    storageGrowthRows = StorageGrowthComparator.growthRows(previous: pair.0, current: pair.1)
+                }
+            }
+            isStorageScanning = false
+            storageScanProgressFraction = 1
+            if storagePreferences.notifyOnScanComplete, result.completeness != .cancelled {
+                await notifier.sendStorageScanComplete(mode: mode, completeness: result.completeness, sound: storagePreferences.alertSoundEnabled)
+            }
+            if storagePreferences.notifyOnStorageGrowth,
+               let rows = storageGrowthRows,
+               let top = rows.first(where: { $0.deltaBytes > 50_000_000 }) {
+                await notifier.sendStorageGrowthNotice(path: top.path, deltaBytes: top.deltaBytes, sound: storagePreferences.alertSoundEnabled)
+            }
+        }
+    }
+
+    func cancelStorageScan() {
+        Task { await storageScanner.cancel() }
+        storageScanTask?.cancel()
+    }
+
+    func refreshExplorer(at path: String) {
+        guard let normalized = PathSafety.normalizedPath(path) else {
+            explorerListing = DirectoryListing(path: path, measuredBytes: 0, children: [], partial: true, inaccessible: true)
+            return
+        }
+        isExplorerLoading = true
+        let mode: ScanMode = .quick
+        Task {
+            let listing = await storageScanner.exploreDirectory(at: normalized, mode: mode)
+            explorerListing = listing
+            isExplorerLoading = false
+        }
+    }
+
+    func addCustomLocationViaPanel() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Add"
+        panel.message = "Monitor this folder during storage scans. Removing it later does not delete files."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let path = url.path
+        guard PathSafety.normalizedPath(path) != nil else { return }
+        let name = url.lastPathComponent
+        storagePreferences.customLocations.append(CustomScanLocation(path: path, displayName: name))
+        storagePreferences = storagePreferences.normalized()
+        StoragePreferencesStore.save(storagePreferences)
+    }
+
+    func removeCustomLocation(id: String) {
+        storagePreferences.customLocations.removeAll { $0.id == id }
+        StoragePreferencesStore.save(storagePreferences)
+    }
+
+    func revealPath(_ path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+
+    func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        statusMessage = "Copied to the clipboard."
     }
 
     func reveal(_ file: LargeFile) {

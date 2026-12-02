@@ -132,6 +132,42 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Storage Intelligence") {
+                Toggle(
+                    "Scan complete notifications",
+                    isOn: Binding(
+                        get: { model.storagePreferences.notifyOnScanComplete },
+                        set: {
+                            model.storagePreferences.notifyOnScanComplete = $0
+                            StoragePreferencesStore.save(model.storagePreferences)
+                        }
+                    )
+                )
+                Toggle(
+                    "Storage growth notifications",
+                    isOn: Binding(
+                        get: { model.storagePreferences.notifyOnStorageGrowth },
+                        set: {
+                            model.storagePreferences.notifyOnStorageGrowth = $0
+                            StoragePreferencesStore.save(model.storagePreferences)
+                        }
+                    )
+                )
+                Toggle(
+                    "Play sound on storage alerts",
+                    isOn: Binding(
+                        get: { model.storagePreferences.alertSoundEnabled },
+                        set: {
+                            model.storagePreferences.alertSoundEnabled = $0
+                            StoragePreferencesStore.save(model.storagePreferences)
+                        }
+                    )
+                )
+                Text("Optional notices never start a filesystem scan.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Safety") {
                 Text("Quit sends the same request as an app’s own Quit menu. ResourceGuard never force-quits, never closes browser tabs, and never deletes files.")
                     .font(.caption)
@@ -166,68 +202,3 @@ struct SettingsView: View {
     }
 }
 
-struct LargeFilesView: View {
-    @Bindable var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Large files in Downloads, Desktop, and Documents")
-                .font(.headline)
-            Text("Files of 200 MB or more. Showing one in Finder does not delete it.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            if model.isScanningLargeFiles {
-                Text("Looking through those folders…")
-                    .foregroundStyle(.secondary)
-            } else if model.largeFiles.isEmpty {
-                Text("Nothing at or above 200 MB turned up.")
-                    .foregroundStyle(.secondary)
-            } else {
-                List(model.largeFiles) { file in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(URL(fileURLWithPath: file.path).lastPathComponent)
-                                .lineLimit(1)
-                            Text(file.path)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Text(FormatBytes.string(file.bytes))
-                            .monospacedDigit()
-                        Button("Show") { model.reveal(file) }
-                            .buttonStyle(.borderless)
-                    }
-                }
-                .frame(minHeight: 240)
-            }
-            if model.largeFileScanStoppedEarly {
-                Text("Stopped early after checking 20,000 items, so this is not a full inventory.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            HStack {
-                Button("Scan Again") { model.scanLargeFiles() }
-                    .disabled(model.isScanningLargeFiles)
-                Spacer()
-                Button("Storage Settings…") { SystemLinks.openStorageSettings() }
-            }
-        }
-        .padding(16)
-        .frame(width: 560, height: 420)
-        .onAppear {
-            if model.largeFiles.isEmpty && !model.isScanningLargeFiles {
-                model.scanLargeFiles()
-            }
-        }
-    }
-}
-
-private enum FormatBytes {
-    static func string(_ bytes: Int64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .decimal
-        return formatter.string(fromByteCount: bytes)
-    }
-}

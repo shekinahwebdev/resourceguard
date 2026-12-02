@@ -1,6 +1,6 @@
 # Roadmap
 
-v0.1.0 is a working monitor and warning tool. Later versions should stay local and lightweight.
+v0.2.0 adds **Storage Intelligence** (bounded scans, developer storage, copy-only commands). v0.1.0 monitoring behavior is unchanged. Later versions should stay local and lightweight.
 
 ## Near term
 

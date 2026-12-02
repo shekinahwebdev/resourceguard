@@ -26,9 +26,10 @@ struct ResourceGuardApp: App {
         }
         .windowResizability(.contentSize)
 
-        Window("Large Files", id: "large-files") {
-            LargeFilesView(model: model)
+        Window("Storage Intelligence", id: "large-files") {
+            StorageIntelligenceView(model: model)
         }
+        .defaultSize(width: 760, height: 560)
         .windowResizability(.contentSize)
     }
 }
